@@ -39,6 +39,7 @@
       <p class="side-group">Insights</p>
       <button type="button" class="tab-btn side-link" data-tab="reports"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg><span class="side-label">Reports</span></button>
       <button type="button" class="tab-btn side-link" data-tab="assurance"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg><span class="side-label">Data trust</span></button>
+      <button type="button" class="tab-btn side-link" data-tab="audit"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9z"/><path d="M9 5H6v16h12V5h-3"/><path d="m9 13.5 2 2 4-4.5"/></svg><span class="side-label">Compliance &amp; audit</span></button>
       <p class="side-group">Manage</p>
       <button type="button" class="tab-btn side-link" data-tab="fleet"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V8.5A1.5 1.5 0 0 1 4.5 7H14l3.5 4H20a1 1 0 0 1 1 1v4h-2"/><path d="M3 16h2.5M10.5 16h4"/><circle cx="8" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/></svg><span class="side-label">Vehicles &amp; billing</span></button>
       <button type="button" class="tab-btn side-link" data-tab="geofences"><svg class="side-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span class="side-label">Geofences</span></button>
@@ -247,6 +248,67 @@
         <dt>After-hours movement</dt><dd>Flags a trip starting from parked outside operating hours (<span data-as="hours"></span>, <span data-as="tz"></span>).</dd>
         <dt>Data trust score</dt><dd>100 minus a penalty for each data-quality event in the last 24 hours (spoofing 15, jamming 8, tampering 25, odometer 12). After-hours movement doesn't reduce it.</dd>
         <dt>Evidence export</dt><dd>A vehicle's position history as CSV, where each row carries a SHA-256 hash chained to the row before it. The final hash is recorded in the audit log at export time. Any later edit, insertion or deletion can be detected with <code>scripts/verify-evidence.js</code>. This shows the file is unchanged since export; it does not by itself prove the telemetry was accurate.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section id="tab-audit" class="tab-panel">
+    <div class="panel-header">
+      <div>
+        <h2>Compliance &amp; audit</h2>
+        <p class="hint as-intro">What an insurer, an auditor or an incident review is likely to ask for, and whether your Fleet Shield records can show it. Every evidence record and export issued is listed here, with the full audit trail.</p>
+      </div>
+      <div class="as-actions">
+        <a class="as-btn as-btn--primary" href="/evidence-pack.html" target="_blank" rel="noopener">Create evidence record</a>
+        <a class="as-btn" href="/api/audit.csv" download>Export audit log (CSV)</a>
+      </div>
+    </div>
+    <p class="as-sim" id="caSimNote" hidden>Demonstration: these records come from the simulated fleet, whose tracking devices inject occasional faults so the checks can be seen working.</p>
+    <div class="cards" id="caCards"></div>
+
+    <h3 class="as-h3">Audit readiness</h3>
+    <p class="hint ca-sub">Based only on the records Fleet Shield holds. It shows what your records can support; it is not a compliance certificate.</p>
+    <ul class="ca-check" id="caChecklist"><li class="hint">Loading…</li></ul>
+
+    <h3 class="as-h3">Incident pack</h3>
+    <form class="ca-incident" id="caIncident">
+      <label>Vehicle <select id="caVehicle"></select></label>
+      <label>From <input type="date" id="caFrom" required /></label>
+      <label>To <input type="date" id="caTo" required /></label>
+      <button type="submit" class="as-btn as-btn--primary">Create incident pack</button>
+    </form>
+    <p class="hint ca-sub" id="caIncidentHint">Up to 7 days around the incident. Opens a printable evidence record for that vehicle and period: where every record came from, the checks run, what passed, what failed and why.</p>
+
+    <h3 class="as-h3">Evidence register</h3>
+    <div class="alert-table-wrap">
+      <table class="alert-table">
+        <thead>
+          <tr><th>Issued</th><th>Record</th><th>Reference</th><th>Covers</th><th>Period</th><th>Findings</th><th>Fingerprint</th><th>By</th></tr>
+        </thead>
+        <tbody id="caRegister"></tbody>
+      </table>
+    </div>
+
+    <h3 class="as-h3">Audit trail</h3>
+    <div class="ca-trail-controls">
+      <label>Show <select id="caCategory"><option value="">All events</option></select></label>
+      <label>Search <input type="search" id="caSearch" placeholder="User, numberplate, reference" /></label>
+    </div>
+    <div class="alert-table-wrap">
+      <table class="alert-table">
+        <thead><tr><th>Time</th><th>Event</th><th>By</th><th>Detail</th></tr></thead>
+        <tbody id="caTrail"></tbody>
+      </table>
+    </div>
+    <button type="button" class="as-btn ca-more" id="caMore" hidden>Show older events</button>
+
+    <details class="rp-method as-method">
+      <summary>What this page does and doesn&rsquo;t claim</summary>
+      <dl>
+        <dt>Readiness checklist</dt><dd>Each item is worked out from records Fleet Shield holds: position records, data-check findings, evidence records issued, the audit log and, where used, maintenance and inspections. &ldquo;Not covered&rdquo; means Fleet Shield doesn&rsquo;t hold that kind of record yet; keep it alongside this account.</dd>
+        <dt>Evidence register</dt><dd>Every evidence record, tamper-evident position export and audit-log export, read from the audit log. The fingerprint identifies exactly what was issued, so a printed or emailed copy can be checked against it.</dd>
+        <dt>Audit trail</dt><dd>Every sign-in, change, alert decision, import and export, with who did it and when. Entries can&rsquo;t be edited from the app.</dd>
+        <dt>Limits</dt><dd>These records show what Fleet Shield recorded and checked. They are built to stand up to scrutiny, but no insurer, auditor or court has yet reviewed them, and they are not legal advice.</dd>
       </dl>
     </details>
   </section>
@@ -722,6 +784,7 @@
 <script src="reports.js"></script>
 <script src="alerts.js"></script>
 <script src="maintenance.js"></script>
+<script src="audit.js"></script>
   <script src="geofences.js"></script>
 </body>
 </html>

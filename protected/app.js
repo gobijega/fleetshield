@@ -85,6 +85,7 @@ const TAB_TITLES = {
   alerts: 'Alerts',
   reports: 'Reports',
   assurance: 'Data trust',
+  audit: 'Compliance & audit',
   fleet: 'Vehicles & billing',
   geofences: 'Geofences',
   compliance: 'Maintenance',
@@ -119,6 +120,7 @@ function showTab(tab, { updateHash = true } = {}) {
   if (tab === 'fleet') loadFleetTab();
   if (tab === 'import') loadImportHistory();
   if (tab === 'assurance') loadAssurance();
+  if (tab === 'audit' && window.loadAuditTab) window.loadAuditTab();
   if (tab === 'geofences' && window.loadGeofencing) window.loadGeofencing();
   if (tab === 'map') {
     setTimeout(() => {
