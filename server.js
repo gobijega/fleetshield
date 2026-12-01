@@ -56,6 +56,7 @@ const alertWorkflow = require('./lib/alert-workflow');
 const { attachMaintenanceRoutes } = require('./lib/maintenance-routes');
 const evidence = require('./lib/evidence');
 const evidencePack = require('./lib/evidence-pack');
+const complianceAudit = require('./lib/compliance-audit');
 
 const PORT = process.env.PORT || 3000;
 const TICK_MS = 2000; // simulation heartbeat
@@ -1630,6 +1631,107 @@ app.get('/api/audit.csv', async (req, res) => {
 
 // Data assurance summary: per-vehicle trust score and the last 24h of
 // assurance events (spoofing, jamming, tampering, odometer, after-hours).
+// Compliance & audit (lib/compliance-audit.js): a readiness checklist of
+// what an insurer, auditor or incident review is likely to ask for, the
+// register of evidence records and exports issued, and the audit trail in
+// plain language. Read-only; built from records Fleet Shield already keeps.
+app.get('/api/compliance-audit', async (req, res) => {
+  const orgState = getOrgState(req.orgId);
+  const days = complianceAudit.WINDOW_DAYS;
+  try {
+    const [counts, oldest, findings, reg, total] = await Promise.all([
+      db.query(
+        `SELECT vehicle_id, count(*)::int AS n FROM positions
+          WHERE org_id = $1 AND ts > now() - make_interval(days => $2::int)
+          GROUP BY 1`,
+        [req.orgId, days]
+      ),
+      db.query('SELECT min(ts) AS oldest FROM positions WHERE org_id = $1', [req.orgId]),
+      db.query(
+        `SELECT count(*)::int AS n FROM alerts
+          WHERE org_id = $1 AND type = ANY($2::text[]) AND ts > now() - make_interval(days => $3::int)`,
+        [req.orgId, assurance.ASSURANCE_TYPES, days]
+      ),
+      db.query(
+        `SELECT ts, event_type, username, detail FROM audit_log
+          WHERE org_id = $1 AND event_type = ANY($2::text[])
+          ORDER BY ts DESC LIMIT 200`,
+        [req.orgId, complianceAudit.REGISTER_TYPES]
+      ),
+      db.query('SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1', [req.orgId]),
+    ]);
+    // Maintenance tables exist once its migration has run; without them the
+    // maintenance checks are simply left out.
+    let maintenanceState = null;
+    try {
+      const [wo, insp] = await Promise.all([
+        db.query(
+          `SELECT count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $2)::date)::int AS overdue,
+                  count(DISTINCT vehicle_id) FILTER (WHERE out_of_service)::int AS oos
+             FROM work_orders
+            WHERE org_id = $1 AND status IN ('open','in_progress','on_hold')`,
+          [req.orgId, ASSURANCE_OPTS.timeZone]
+        ),
+        db.query(
+          `SELECT count(DISTINCT vehicle_id)::int AS n FROM inspections
+            WHERE org_id = $1 AND ts > now() - interval '24 hours'`,
+          [req.orgId]
+        ),
+      ]);
+      maintenanceState = {
+        overdueWorkOrders: wo.rows[0].overdue,
+        outOfService: wo.rows[0].oos,
+        inspectedVehicles24h: insp.rows[0].n,
+      };
+    } catch (err) {
+      maintenanceState = null;
+    }
+    const vehicles = Array.from(orgState.vehicles.values()).map((v) => ({ id: v.id, plate: v.plate || null, label: v.label }));
+    const recordCounts = Object.fromEntries(counts.rows.map((r) => [r.vehicle_id, r.n]));
+    const register = complianceAudit.buildRegister(reg.rows);
+    const oldestTs = oldest.rows[0] && oldest.rows[0].oldest ? new Date(oldest.rows[0].oldest).toISOString() : null;
+    const checklist = complianceAudit.buildChecklist({
+      now: Date.now(),
+      vehicles,
+      recordCounts,
+      oldestRecordTs: oldestTs,
+      findings: findings.rows[0].n,
+      register,
+      auditEvents: total.rows[0].n,
+      maintenance: maintenanceState,
+    });
+    res.json({
+      windowDays: days,
+      evidenceFreshDays: complianceAudit.EVIDENCE_FRESH_DAYS,
+      vehicles: vehicles.map((v) => ({ ...v, records: recordCounts[v.id] || 0 })),
+      findings: findings.rows[0].n,
+      auditEvents: total.rows[0].n,
+      oldestRecordTs: oldestTs,
+      checklist,
+      register,
+      simulated: ASSURANCE_SIM_RATE > 0,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'query failed' });
+  }
+});
+
+// The audit trail, labelled for reading (the raw rows stay at /api/audit).
+app.get('/api/compliance-audit/trail', async (req, res) => {
+  const limit = Math.min(parseInt(req.query.limit, 10) || 200, 1000);
+  try {
+    const { rows } = await db.query(
+      `SELECT id, ts, event_type, username, success, detail FROM audit_log WHERE org_id = $1 ORDER BY ts DESC LIMIT $2`,
+      [req.orgId, limit]
+    );
+    res.json({ categories: complianceAudit.CATEGORY_LABELS, events: rows.map(complianceAudit.labelAuditRow) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'query failed' });
+  }
+});
+
 app.get('/api/assurance', async (req, res) => {
   const orgState = getOrgState(req.orgId);
   try {
