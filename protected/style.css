@@ -2077,3 +2077,6 @@ input[type='text'], input[type='search'], input[type='number'], input[type='emai
   .ca-incident select, .ca-incident input { min-width: 0; width: 100%; }
   .ca-incident label { flex: 1 1 100%; }
 }
+
+/* Fleet panel title: the count in the same face as the word, quieter. */
+.fleet-panel-head h3 .fleet-count { font-family: inherit; font-weight: 500; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
