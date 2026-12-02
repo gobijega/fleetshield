@@ -18,6 +18,7 @@
      minimizing third-party script/style origins is also a CSP hardening
      measure (fewer origins to trust in script-src/style-src). -->
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css" />
 <link rel="stylesheet" href="/brand/brand.css" />
 <link rel="stylesheet" href="style.css" />
 </head>
@@ -772,6 +773,8 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/maplibre/maplibre-gl-csp.js"></script>
+<script src="vendor/maplibre/leaflet-maplibre-gl.js"></script>
 <!-- Self-hosted, not CDN: the cdnjs path for Chart.js 4.4.4's minified UMD
      build (chart.umd.min.js) doesn't actually exist — the npm package only
      ships an unminified chart.umd.js, so that CDN reference 404'd silently

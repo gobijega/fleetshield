@@ -748,8 +748,10 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://basemaps.cartocdn.com', 'https://*.basemaps.cartocdn.com'],
-        connectSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://basemaps.cartocdn.com', 'https://*.basemaps.cartocdn.com'],
+        // OpenFreeMap vector tiles, style, fonts and sprites for the live map.
+        connectSrc: ["'self'", 'https://tiles.openfreemap.org'],
+        workerSrc: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -1137,7 +1139,7 @@ app.get('/api/me', (req, res) => {
     vehicleCount: orgState.vehicles.size,
     pricePerVehicleAud: 17.5,
     // Optional free CARTO basemaps key (carto.com/basemaps/apikey). When set,
-    // the live map uses CARTO Dark Matter; otherwise darkened OSM tiles.
+    // the live map uses CARTO Voyager raster tiles; otherwise OpenFreeMap.
     mapTileKey: process.env.CARTO_BASEMAP_KEY || null,
     username: req.session.username || null,
   });

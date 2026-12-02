@@ -706,6 +706,8 @@ body.map-mode #tab-map { height: 100%; }
    when a key is configured) is already dark and only gets the tint. */
 /* Light street map, slightly muted so vehicles stand out. */
 .tiles-light .leaflet-tile { filter: saturate(0.55) brightness(1.03); }
+/* OpenFreeMap (MapLibre GL) draws into one canvas carrying the same class. */
+canvas.tiles-light { filter: saturate(0.9); }
 .leaflet-control-attribution { background: var(--sl-glass) !important; color: var(--muted); }
 .leaflet-control-attribution a { color: var(--muted); }
 
@@ -1737,7 +1739,8 @@ body.map-mode main { flex: 1; min-height: 0; padding: 0; max-width: none; }
 
 /* ---- Dark mode details ------------------------------------------------ */
 /* Street map: the same tiles, inverted into a muted dark map. */
-:root[data-theme='dark'] .tiles-light .leaflet-tile { filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(0.88) contrast(0.92); }
+:root[data-theme='dark'] .tiles-light .leaflet-tile,
+:root[data-theme='dark'] canvas.tiles-light { filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(0.88) contrast(0.92); }
 :root[data-theme='dark'] .leaflet-control-attribution { background: rgba(15,23,42,0.85) !important; }
 :root[data-theme='dark'] .leaflet-bar a { background: var(--panel); color: var(--text); border-color: var(--border); }
 :root[data-theme='dark'] .fleet-panel,

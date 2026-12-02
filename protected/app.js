@@ -402,15 +402,51 @@ const mapElForZoom = document.getElementById('map');
 map.on('zoomend', syncPlateTagVisibility);
 syncPlateTagVisibility();
 
-// Base map. CARTO's raster tiles stopped serving without an API key on
-// 25 Sep 2026 (they return an "API KEY REQUIRED" placeholder), which left
-// the map blank. If CARTO_BASEMAP_KEY is set on the server we use CARTO
-// Voyager with it; otherwise standard OpenStreetMap tiles, slightly muted
-// with a CSS filter (.tiles-light in style.css) to suit the theme.
+// Base map. OSM's public tile server is for light, occasional use: a live
+// map that zooms out to state level asks it for dozens of tiles at once and
+// gets throttled, so only the area around Melbourne ever loaded and the
+// rest of Australia stayed blank. The default is now OpenFreeMap (free, no
+// key, worldwide vector tiles drawn by MapLibre GL), which renders roads
+// across the whole country at every zoom. If CARTO_BASEMAP_KEY is set on the
+// server, CARTO Voyager raster tiles are used instead. Without WebGL (rare:
+// some locked-down browsers) it falls back to OSM raster tiles.
 // referrerPolicy: the app sends no Referer by default (helmet), but OSM's
 // tile servers require one, so tiles opt back in to sending the origin.
+const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const OPENFREEMAP_ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+
+function webglAvailable() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(window.WebGL2RenderingContext && c.getContext('webgl2')) || !!c.getContext('webgl');
+  } catch {
+    return false;
+  }
+}
+
 function addBaseLayer(cartoKey, target = map) {
   state.mapTileKey = cartoKey || null;
+  if (!cartoKey && window.maplibregl && L.maplibreGL && webglAvailable()) {
+    if (!window.maplibregl.__fsWorkerSet) {
+      window.maplibregl.setWorkerUrl('vendor/maplibre/maplibre-gl-csp-worker.js');
+      window.maplibregl.__fsWorkerSet = true;
+    }
+    const gl = L.maplibreGL({
+      style: OPENFREEMAP_STYLE,
+      className: 'tiles-light',
+      interactive: false,
+    });
+    // The Leaflet bridge reads attribution from the GL style once loaded;
+    // give Leaflet's own attribution control the credit line straight away.
+    gl.getAttribution = () => OPENFREEMAP_ATTRIBUTION;
+    gl.addTo(target);
+    return gl;
+  }
+  return addRasterBaseLayer(cartoKey, target);
+}
+
+function addRasterBaseLayer(cartoKey, target) {
   // Zooming out swaps in a whole new grid of tiles at once. On a large
   // screen that is 60+ simultaneous requests, which OSM's public tile
   // server throttles; the dropped tiles used to stay black for good.
