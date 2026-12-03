@@ -748,7 +748,7 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://basemaps.cartocdn.com', 'https://*.basemaps.cartocdn.com'],
+        imgSrc: ["'self'", 'data:', 'https://jegasec.com', 'https://tile.openstreetmap.org', 'https://basemaps.cartocdn.com', 'https://*.basemaps.cartocdn.com'],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
