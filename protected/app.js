@@ -421,8 +421,11 @@ function addBaseLayer(cartoKey, target = map) {
     maxZoom: 19,
     referrerPolicy: 'strict-origin-when-cross-origin',
     updateWhenZooming: false,
-    updateWhenIdle: true,
-    keepBuffer: 3,
+    // Tiles now come from an edge cache, so they can load during a pan
+    // rather than only once it settles, and a wider ring of tiles is kept
+    // around the view.
+    updateWhenIdle: false,
+    keepBuffer: 6,
   };
   let layer;
   if (cartoKey) {
@@ -431,7 +434,12 @@ function addBaseLayer(cartoKey, target = map) {
       { ...common, className: 'tiles-light', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }
     );
   } else {
-    layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // OpenStreetMap tiles through jegasec.com's edge cache (worker.js in the
+    // jegasec.com repo, GET /tiles/{z}/{x}/{y}.png). Straight from
+    // tile.openstreetmap.org they were slow: a distant, rate-limited
+    // server. The edge copy is served from a nearby Cloudflare data centre
+    // and shared with the website demo, so most tiles are already warm.
+    layer = L.tileLayer('https://jegasec.com/tiles/{z}/{x}/{y}.png', {
       ...common,
       className: 'tiles-light',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
